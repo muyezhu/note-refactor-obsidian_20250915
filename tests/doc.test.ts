@@ -354,6 +354,36 @@ describe("splitSelectedBulletPoints", () => {
         expect(result).toEqual(expectedOutput);
     });
 
+    it("Splitting nested bullet points that are not top-level", () => {
+        const inputLines = [
+          "  * Test b",
+          "  * Test C",
+          "  * Test D",
+        ];
+        const expectedOutput = [
+          ["  * Test b"],
+          ["  * Test C"],
+          ["  * Test D"],
+        ];
+        const result = doc.splitSelectedBulletPoints(inputLines, BULLET_POINT_REGEX);
+        expect(result).toEqual(expectedOutput);
+      });
+  
+      it("Splitting a mix of top-level and nested bullet points", () => {
+        const inputLines = [
+          "* Test a",
+          "  * Test b",
+          "  * Test C",
+          "* Test E",
+        ];
+        const expectedOutput = [
+          ["* Test a", "  * Test b", "  * Test C"],
+          ["* Test E"],
+        ];
+        const result = doc.splitSelectedBulletPoints(inputLines, BULLET_POINT_REGEX);
+        expect(result).toEqual(expectedOutput);
+      });
+
 });
 
 async function loadTestFile(): Promise<string> {
