@@ -3,7 +3,20 @@
 ![GitHub Workflow Status](https://img.shields.io/github/workflow/status/lynchjames/note-refactor-obsidian/Release%20Build?logo=github&style=for-the-badge) ![GitHub release (latest SemVer)](https://img.shields.io/github/v/release/lynchjames/note-refactor-obsidian?style=for-the-badge&sort=semver)
 
 
-This repository contains a plugin for [Obsidian](https://obsidian.md/) for extracting the selected portion of a notes into new note. 
+This repository contains a plugin for [Obsidian](https://obsidian.md/) for extracting the selected portion of a notes into new note.
+
+## Features
+
+- **Extract selections** - Extract selected text into a new note
+- **Split notes** - Split a note at the cursor position
+- **Split by headings** - Automatically split a note into multiple notes based on headings (H1, H2, or H3)
+- **Split by list items** - Split bullet points, numbered lists, and task lists into individual notes
+  - Supports all markdown list formats: `-`, `*`, `+` for bullets, `1.` for numbered, and `- [ ]` for tasks
+  - Preserves nested list structure and indented content
+  - Automatic file naming from list content or manual naming via modal
+- **Flexible file naming** - Use first line as filename, prompt for custom name, or auto-generate
+- **Template support** - Apply templates to newly created notes
+- **Note location options** - Save new notes to vault folder, same folder as source, or custom folder 
 
 The default hotkeys are:
 
@@ -42,6 +55,8 @@ This table shows the different use cases for this plugin and how commands and se
 | 3 | 1. Split a note from the current line of the cursor into new note exactly as it is.<br />2. File name for new note set from the first line of the selection. | Split note here - first line as file name | **Include Heading**<br />False |
 | 4 | 1. Split a note from the current line of the cursor into a new note.<br />2. File name for new note set from the first line of the selection.<br />3. First line included in the new note as a heading. | Split note here - first line as file name | **Exclude First Line**<br />False <br/><br />**Include Heading**<br />True |
 | 5 | 1. Split a note with content under a heading going into a new note for each heading.<br />2. File name for each new note set from the heading. | Split note by headings - H1<br/><br/> Split note by headings - H2 <br/><br/> Split note by headings - H3 |  |
+| 6 | 1. Split a note by list items (bullets, numbered, tasks) into individual notes.<br />2. File name for each new note set from the list item content. | Split note by list items<br/><br/> Split selection by list items |  |
+| 7 | 1. Split a note by list items into individual notes.<br />2. File name for each new note provided by the user via modal. | Split note by list items - content only<br/><br/> Split selection by list items - content only |  |
 
 ## Commands
 
@@ -62,6 +77,23 @@ This command splits the current note into a new note, or append to an existing o
 This command splits the current note into a new note for every heading at the level selected (H1, H2 or H3) using the heading as the file name for each new note.
 
 ![split by headings demo](https://raw.githubusercontent.com/lynchjames/note-refactor-obsidian/master/images/Note-Refactor-Demo-Split-by-Headings.gif)
+
+#### Split note by list items
+
+This command splits the current note into new notes for every list item (bullets, numbered lists, and task lists). It supports all markdown list formats:
+- Bullet lists using `-`, `*`, or `+`
+- Numbered lists (e.g., `1.`, `2.`)
+- Task lists (e.g., `- [ ]`, `- [x]`)
+
+The first line or first few words of each list item content is used as the file name for the new note. Nested list items and indented content are preserved within their parent list item's note.
+
+#### Split selection by list items
+
+Similar to "Split note by list items" but only processes the selected text. This is useful when you want to split only a specific list within a larger document.
+
+#### Split note/selection by list items - content only
+
+These commands work like the regular list splitting commands but prompt you to enter a file name for each new note via a modal dialog. This gives you full control over the naming of each generated note.
 
 ### Extract Selection
 

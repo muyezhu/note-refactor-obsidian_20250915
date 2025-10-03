@@ -95,6 +95,30 @@ export default class NoteRefactor extends Plugin {
       callback: () => this.editModeGuard(() => this.splitOnHeading(3)),
     });
 
+    this.addCommand({
+      id: 'app:split-note-by-list-items',
+      name: 'Split note by list items',
+      callback: () => this.editModeGuard(() => this.splitOnListItems()),
+    });
+
+    this.addCommand({
+      id: 'app:split-selection-by-list-items',
+      name: 'Split selection by list items',
+      callback: () => this.editModeGuard(() => this.splitSelectionOnListItems()),
+    });
+
+    this.addCommand({
+      id: 'app:split-note-by-list-items-content-only',
+      name: 'Split note by list items - content only',
+      callback: () => this.editModeGuard(() => this.splitOnListItemsContentOnly()),
+    });
+
+    this.addCommand({
+      id: 'app:split-selection-by-list-items-content-only',
+      name: 'Split selection by list items - content only',
+      callback: () => this.editModeGuard(() => this.splitSelectionOnListItemsContentOnly()),
+    });
+
     this.addSettingTab(new NoteRefactorSettingsTab(this.app, this));
   }
 
@@ -118,6 +142,101 @@ export default class NoteRefactor extends Plugin {
       const headingNotes = this.NRDoc.contentSplitByHeading(doc, headingLevel);
       const dedupedFileNames = this.file.ensureUniqueFileNames(headingNotes);
       headingNotes.forEach((hn, i) => this.createNoteWithFirstLineAsFileName(dedupedFileNames[i], hn, mdView, doc, 'replace-headings', true));
+  }
+
+  async splitOnListItems(){
+      const mdView = this.app.workspace.activeLeaf.view as MarkdownView;
+      const doc = mdView.editor;
+      const listItems = this.NRDoc.contentSplitByListItems(doc);
+      
+      if(listItems.length === 0) {
+        new Notification('No list items found in the current note');
+        return;
+      }
+
+      // Extract the main content from each list item for file naming
+      const listItemContents = listItems.map(item => {
+        const content = this.NRDoc.extractListItemContent(item);
+        // Use first line or first few words as the file name
+        const firstLine = content.split('\n')[0];
+        // Limit to first 50 characters for file name
+        return [firstLine.substring(0, 50).trim(), ...item];
+      });
+      
+      const dedupedFileNames = this.file.ensureUniqueFileNames(listItemContents);
+      
+      // Create notes for each list item
+      listItemContents.forEach((item, i) => {
+        const content = this.NRDoc.extractListItemContent(item.slice(1));
+        // Pass the content as an array with the extracted content as first line
+        const contentArray = content.split('\n');
+        this.createNoteWithFirstLineAsFileName(dedupedFileNames[i], contentArray, mdView, doc, 'replace-headings', true);
+      });
+  }
+
+  async splitSelectionOnListItems(){
+      const mdView = this.app.workspace.activeLeaf.view as MarkdownView;
+      const doc = mdView.editor;
+      
+      // Get selected text
+      const selectedText = doc.getSelection();
+      if(!selectedText) {
+        new Notification('Please select text containing list items to split');
+        return;
+      }
+      
+      // Create a temporary editor-like object for parsing selected content
+      const tempDoc = {
+        getValue: () => selectedText
+      } as Editor;
+      
+      const listItems = this.NRDoc.contentSplitByListItems(tempDoc);
+      
+      if(listItems.length === 0) {
+        new Notification('No list items found in the selection');
+        return;
+      }
+
+      // Extract the main content from each list item for file naming
+      const listItemContents = listItems.map(item => {
+        const content = this.NRDoc.extractListItemContent(item);
+        // Use first line or first few words as the file name
+        const firstLine = content.split('\n')[0];
+        // Limit to first 50 characters for file name
+        return [firstLine.substring(0, 50).trim(), ...item];
+      });
+      
+      const dedupedFileNames = this.file.ensureUniqueFileNames(listItemContents);
+      
+      // Create notes for each list item
+      const replacementLinks: string[] = [];
+      
+      for(let i = 0; i < listItemContents.length; i++) {
+        const content = this.NRDoc.extractListItemContent(listItemContents[i].slice(1));
+        const contentArray = content.split('\n');
+        const fileName = dedupedFileNames[i];
+        const filePath = await this.obsFile.createOrAppendFile(fileName, '');
+        
+        // Create the note content
+        let noteContent = this.NRDoc.noteContent(contentArray[0], contentArray.slice(1));
+        
+        if (this.settings.refactoredNoteTemplate !== undefined && this.settings.refactoredNoteTemplate !== '') {
+          const link = await this.app.fileManager.generateMarkdownLink(mdView.file, '', '', '');
+          const newNoteLink = await this.NRDoc.markdownLink(filePath);
+          noteContent = this.NRDoc.templatedContent(noteContent, this.settings.refactoredNoteTemplate, mdView.file.basename, link, fileName, newNoteLink, '', noteContent);
+        }
+        
+        await this.obsFile.createOrAppendFile(fileName, noteContent);
+        
+        // Collect links for replacement
+        const transclude = this.settings.transcludeByDefault ? '!' : '';
+        const link = await this.NRDoc.markdownLink(filePath);
+        replacementLinks.push(transclude + link);
+      }
+      
+      // Replace the selection with links to the new notes
+      const replacement = replacementLinks.join('\n');
+      doc.replaceSelection(replacement);
   }
 
   async extractSelectionFirstLine(mode: ReplaceMode): Promise<void> {
@@ -197,5 +316,117 @@ export default class NoteRefactor extends Plugin {
     let note = this.NRDoc.noteContent(contentArr[0], contentArr.slice(1), true);
     const modalCreation = new ModalNoteCreation(this.app, this.settings, this.NRDoc, this.file, this.obsFile, note, doc, mode);
     new NoteRefactorModal(this.app, modalCreation).open();
+  }
+
+  async splitOnListItemsContentOnly(){
+    const mdView = this.app.workspace.activeLeaf.view as MarkdownView;
+    const doc = mdView.editor;
+    const listItems = this.NRDoc.contentSplitByListItems(doc);
+    
+    if(listItems.length === 0) {
+      new Notification('No list items found in the current note');
+      return;
+    }
+
+    // Process each list item with modal for file naming
+    for(let i = 0; i < listItems.length; i++) {
+      const content = this.NRDoc.extractListItemContent(listItems[i]);
+      const contentArr = content.split('\n');
+      
+      // Use modal for each list item
+      const note = this.NRDoc.noteContent(contentArr[0], contentArr.slice(1), true);
+      const modalCreation = new ModalNoteCreation(this.app, this.settings, this.NRDoc, this.file, this.obsFile, note, doc, 'replace-headings');
+      await new Promise<void>((resolve) => {
+        const modal = new NoteRefactorModal(this.app, modalCreation);
+        modal.onClose = () => resolve();
+        modal.open();
+      });
+    }
+  }
+
+  async splitSelectionOnListItemsContentOnly(){
+    const mdView = this.app.workspace.activeLeaf.view as MarkdownView;
+    const doc = mdView.editor;
+    
+    // Get selected text
+    const selectedText = doc.getSelection();
+    if(!selectedText) {
+      new Notification('Please select text containing list items to split');
+      return;
+    }
+    
+    // Create a temporary editor-like object for parsing selected content
+    const tempDoc = {
+      getValue: () => selectedText
+    } as Editor;
+    
+    const listItems = this.NRDoc.contentSplitByListItems(tempDoc);
+    
+    if(listItems.length === 0) {
+      new Notification('No list items found in the selection');
+      return;
+    }
+
+    // Store all links to replace selection at the end
+    const replacementLinks: string[] = [];
+    const originalSelection = selectedText;
+    
+    // Process each list item with modal for file naming
+    for(let i = 0; i < listItems.length; i++) {
+      const content = this.NRDoc.extractListItemContent(listItems[i]);
+      const contentArr = content.split('\n');
+      
+      // Use modal for each list item
+      const note = this.NRDoc.noteContent(contentArr[0], contentArr.slice(1), true);
+      
+      await new Promise<void>((resolve) => {
+        // Create a custom modal creation that collects the link
+        const customModalCreation = new ModalNoteCreation(this.app, this.settings, this.NRDoc, this.file, this.obsFile, note, doc, 'replace-selection');
+        
+        // Override the create method to capture the link
+        const originalCreate = customModalCreation.create.bind(customModalCreation);
+        customModalCreation.create = async (fileName: string) => {
+          fileName = this.file.sanitisedFileName(fileName);
+          const filePath = await this.obsFile.createOrAppendFile(fileName, '');
+          
+          // Create the note content
+          let noteContent = note;
+          if (this.settings.refactoredNoteTemplate !== undefined && this.settings.refactoredNoteTemplate !== '') {
+            const link = await this.app.fileManager.generateMarkdownLink(mdView.file, '', '', '');
+            const newNoteLink = await this.NRDoc.markdownLink(filePath);
+            noteContent = this.NRDoc.templatedContent(noteContent, this.settings.refactoredNoteTemplate, mdView.file.basename, link, fileName, newNoteLink, '', noteContent);
+          }
+          
+          await this.obsFile.createOrAppendFile(fileName, noteContent);
+          
+          // Collect the link
+          const transclude = this.settings.transcludeByDefault ? '!' : '';
+          const link = await this.NRDoc.markdownLink(filePath);
+          replacementLinks.push(transclude + link);
+          
+          if(this.settings.openNewNote && i === listItems.length - 1) {
+            // Only open the last note
+            await this.app.workspace.openLinkText(fileName, getLinkpath(filePath), true);
+          }
+          
+          resolve();
+        };
+        
+        const modal = new NoteRefactorModal(this.app, customModalCreation);
+        modal.open();
+      });
+    }
+    
+    // Replace the original selection with all the links
+    if(replacementLinks.length > 0) {
+      // Find and replace the selection
+      const fullText = doc.getValue();
+      const selectionStart = fullText.indexOf(originalSelection);
+      if(selectionStart >= 0) {
+        const startPos = doc.offsetToPos(selectionStart);
+        const endPos = doc.offsetToPos(selectionStart + originalSelection.length);
+        doc.replaceRange(replacementLinks.join('\n'), startPos, endPos);
+      }
+    }
   }
 }

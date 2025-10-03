@@ -153,4 +153,113 @@ export default class NRDoc {
       }
       return headingLevel;
     }
+
+    /**
+     * Splits content by list items (bullets, numbered lists, and task lists)
+     * Returns an array of arrays where each inner array contains the list item content
+     */
+    contentSplitByListItems(doc: Editor): string[][] {
+      const content = doc.getValue().split('\n');
+      const listItems: string[][] = [];
+      
+      // Regex patterns for different list types
+      const bulletPattern = /^(\s*)([-*+])\s+(.*)$/;
+      const numberedPattern = /^(\s*)(\d+\.)\s+(.*)$/;
+      const taskPattern = /^(\s*)([-*+])\s+\[[ xX]\]\s+(.*)$/;
+      
+      let currentItem: string[] = [];
+      let currentIndent = -1;
+      let inList = false;
+      
+      for (let i = 0; i < content.length; i++) {
+        const line = content[i];
+        
+        // Check if this line is a list item
+        const bulletMatch = line.match(bulletPattern);
+        const numberedMatch = line.match(numberedPattern);
+        const taskMatch = line.match(taskPattern);
+        
+        if (bulletMatch || numberedMatch || taskMatch) {
+          const match = taskMatch || bulletMatch || numberedMatch;
+          const indent = match![1].length;
+          const marker = match![2];
+          const itemContent = taskMatch ? match![3] : match![3];
+          
+          // If we're at the same or lower indent level, this is a new item
+          if (!inList || indent <= currentIndent) {
+            // Save the previous item if it exists
+            if (currentItem.length > 0) {
+              listItems.push(currentItem);
+            }
+            // Start a new item
+            currentItem = [line];
+            currentIndent = indent;
+            inList = true;
+          } else {
+            // This is a sub-item or continuation, add to current item
+            currentItem.push(line);
+          }
+        } else if (inList) {
+          // Check if this is a continuation of the current list item (indented content)
+          const leadingSpaces = line.length - line.trimStart().length;
+          if (line.trim() === '') {
+            // Empty line might be part of the list item
+            currentItem.push(line);
+          } else if (leadingSpaces > currentIndent + 2) {
+            // Indented content belongs to the current list item
+            currentItem.push(line);
+          } else {
+            // End of list, save current item and reset
+            if (currentItem.length > 0) {
+              listItems.push(currentItem);
+            }
+            currentItem = [];
+            currentIndent = -1;
+            inList = false;
+          }
+        }
+      }
+      
+      // Don't forget the last item
+      if (currentItem.length > 0) {
+        listItems.push(currentItem);
+      }
+      
+      return listItems;
+    }
+
+    /**
+     * Extracts the main content from a list item (removes the list marker)
+     */
+    extractListItemContent(lines: string[]): string {
+      if (lines.length === 0) return '';
+      
+      const firstLine = lines[0];
+      const bulletPattern = /^(\s*)([-*+])\s+(.*)$/;
+      const numberedPattern = /^(\s*)(\d+\.)\s+(.*)$/;
+      const taskPattern = /^(\s*)([-*+])\s+\[[ xX]\]\s+(.*)$/;
+      
+      let content = '';
+      const taskMatch = firstLine.match(taskPattern);
+      const bulletMatch = firstLine.match(bulletPattern);
+      const numberedMatch = firstLine.match(numberedPattern);
+      
+      if (taskMatch) {
+        content = taskMatch[3];
+      } else if (bulletMatch) {
+        content = bulletMatch[3];
+      } else if (numberedMatch) {
+        content = numberedMatch[3];
+      } else {
+        content = firstLine;
+      }
+      
+      // Add any additional lines (sub-items or continued content)
+      if (lines.length > 1) {
+        const additionalContent = lines.slice(1).join('\n');
+        content = content + '\n' + additionalContent;
+      }
+      
+      return content.trim();
+    }
 }

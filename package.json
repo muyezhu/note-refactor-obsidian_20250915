@@ -1,7 +1,7 @@
 {
   "name": "note-refactor-obsidian",
-  "version": "1.8.2",
-  "description": "Copy a text selection into a new note in Obsidian",
+  "version": "1.9.0",
+  "description": "Extract note content into new notes and split notes by headings or list items in Obsidian",
   "main": "main.js",
   "scripts": {
     "dev": "rollup --config rollup.config.js -w",
