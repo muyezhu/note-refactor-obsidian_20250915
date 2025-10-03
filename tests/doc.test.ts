@@ -354,6 +354,68 @@ describe("splitSelectedBulletPoints", () => {
         expect(result).toEqual(expectedOutput);
     });
 
+    describe("Flat splitting mode", () => {
+        it("Splits nested bullets individually", () => {
+            const inputLines = [
+                "  - Test b",
+                "  - Test C",
+                "  - Test D"
+            ];
+            const expectedOutput = [['  - Test b'], ['  - Test C'], ['  - Test D']];
+            const result = doc.splitSelectedBulletPoints(inputLines, BULLET_POINT_REGEX, true);
+            expect(result).toEqual(expectedOutput);
+        });
+
+        it("Splits mixed indentation bullets individually in flat mode", () => {
+            const inputLines = [
+                "- Item 1",
+                "  - Sub-item 1.1",
+                "  - Sub-item 1.2",
+                "- Item 2",
+                "  - Sub-item 2.1"
+            ];
+            const expectedOutput = [
+                ['- Item 1'],
+                ['  - Sub-item 1.1'],
+                ['  - Sub-item 1.2'],
+                ['- Item 2'],
+                ['  - Sub-item 2.1']
+            ];
+            const result = doc.splitSelectedBulletPoints(inputLines, BULLET_POINT_REGEX, true);
+            expect(result).toEqual(expectedOutput);
+        });
+
+        it("Handles continuation text in flat mode", () => {
+            const inputLines = [
+                "- Item 1",
+                "  Continuation of item 1",
+                "- Item 2",
+                "  Continuation of item 2"
+            ];
+            const expectedOutput = [
+                ['- Item 1', '  Continuation of item 1'],
+                ['- Item 2', '  Continuation of item 2']
+            ];
+            const result = doc.splitSelectedBulletPoints(inputLines, BULLET_POINT_REGEX, true);
+            expect(result).toEqual(expectedOutput);
+        });
+
+        it("User example: nested bullets split individually", () => {
+            const inputLines = [
+                "  * Test b",
+                "  * Test C", 
+                "  * Test D"
+            ];
+            const expectedOutput = [
+                ['  * Test b'],
+                ['  * Test C'],
+                ['  * Test D']
+            ];
+            const result = doc.splitSelectedBulletPoints(inputLines, BULLET_POINT_REGEX, true);
+            expect(result).toEqual(expectedOutput);
+        });
+    });
+
 });
 
 async function loadTestFile(): Promise<string> {

@@ -124,51 +124,79 @@ export default class NRDoc {
       return count;
     }
   
-    splitSelectedBulletPoints(selectedLines: string[], bulletPointRegex: RegExp): string[][] {
+    splitSelectedBulletPoints(selectedLines: string[], bulletPointRegex: RegExp, flatSplit: boolean = false): string[][] {
       const notes: string[][] = [];
-      let currentNote: string[] = [];
-      let baseIndentation: number = -1;
-
-      for (const line of selectedLines) {
-        if (bulletPointRegex.test(line)) {
-          const currentIndentation = this.getIndentation(line);
-
-          if (baseIndentation === -1) {
-            baseIndentation = currentIndentation;
-          }
-
-          if (currentIndentation < baseIndentation) { // New list, less indented
+      
+      if (flatSplit) {
+        // Flat splitting mode: each bullet becomes its own note
+        let currentNote: string[] = [];
+        
+        for (const line of selectedLines) {
+          if (bulletPointRegex.test(line)) {
+            // Start a new note for each bullet point
             if (currentNote.length > 0) {
               notes.push([...currentNote]);
             }
             currentNote = [line];
-            baseIndentation = currentIndentation; // Reset base indentation
-          } else if (currentIndentation === baseIndentation) { // New item at same primary level
+          } else {
+            // Non-bullet lines belong to the current note
             if (currentNote.length > 0) {
-              notes.push([...currentNote]);
-            }
-            currentNote = [line];
-          } else { // currentIndentation > baseIndentation (sub-item)
-            if (currentNote.length > 0) { // Must belong to an existing note
               currentNote.push(line);
             }
-            // If currentNote is empty and this is a sub-item, it's ignored if no baseIndentation has been set.
-            // Or, if baseIndentation is set, it implies it's a sub-item of a non-existent prior base-level item.
-            // This case might need refinement if lists can validly start with deeper indentations
-            // without a preceding base level item within the selection.
-            // For now, this logic correctly attaches to an active currentNote.
+            // If no current note, ignore leading non-bullet lines
           }
-        } else { // Not a bullet point line (continuation text)
-          if (currentNote.length > 0) {
-            currentNote.push(line);
+        }
+        
+        if (currentNote.length > 0) {
+          notes.push([...currentNote]);
+        }
+      } else {
+        // Hierarchical splitting mode: group by indentation level (existing behavior)
+        let currentNote: string[] = [];
+        let baseIndentation: number = -1;
+
+        for (const line of selectedLines) {
+          if (bulletPointRegex.test(line)) {
+            const currentIndentation = this.getIndentation(line);
+
+            if (baseIndentation === -1) {
+              baseIndentation = currentIndentation;
+            }
+
+            if (currentIndentation < baseIndentation) { // New list, less indented
+              if (currentNote.length > 0) {
+                notes.push([...currentNote]);
+              }
+              currentNote = [line];
+              baseIndentation = currentIndentation; // Reset base indentation
+            } else if (currentIndentation === baseIndentation) { // New item at same primary level
+              if (currentNote.length > 0) {
+                notes.push([...currentNote]);
+              }
+              currentNote = [line];
+            } else { // currentIndentation > baseIndentation (sub-item)
+              if (currentNote.length > 0) { // Must belong to an existing note
+                currentNote.push(line);
+              }
+              // If currentNote is empty and this is a sub-item, it's ignored if no baseIndentation has been set.
+              // Or, if baseIndentation is set, it implies it's a sub-item of a non-existent prior base-level item.
+              // This case might need refinement if lists can validly start with deeper indentations
+              // without a preceding base level item within the selection.
+              // For now, this logic correctly attaches to an active currentNote.
+            }
+          } else { // Not a bullet point line (continuation text)
+            if (currentNote.length > 0) {
+              currentNote.push(line);
+            }
+            // If currentNote is empty, this non-bullet line is ignored (e.g. leading non-bullet lines in selection)
           }
-          // If currentNote is empty, this non-bullet line is ignored (e.g. leading non-bullet lines in selection)
+        }
+
+        if (currentNote.length > 0) {
+          notes.push([...currentNote]);
         }
       }
-
-      if (currentNote.length > 0) {
-        notes.push([...currentNote]);
-      }
+      
       return notes;
     }
     

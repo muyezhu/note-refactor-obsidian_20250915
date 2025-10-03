@@ -139,6 +139,24 @@ export default class NoteRefactor extends Plugin {
         ),
     });
 
+    this.addCommand({
+      id: "app:split-selected-bullet-points-flat",
+      name: "Split selected bullet points - flat (each bullet as note)",
+      callback: () =>
+        this.editModeGuard(
+          async () => await this.splitSelectedBulletPointsFlat(),
+        ),
+    });
+
+    this.addCommand({
+      id: "app:split-selected-bullet-points-flat-prefix",
+      name: "Split selected bullet points - flat with prefix",
+      callback: () =>
+        this.editModeGuard(
+          async () => await this.splitSelectedBulletPointsFlatWithPrefix(),
+        ),
+    });
+
     this.addSettingTab(new NoteRefactorSettingsTab(this.app, this));
   }
 
@@ -248,8 +266,77 @@ export default class NoteRefactor extends Plugin {
     }
   }
 
+  async splitSelectedBulletPointsFlat(): Promise<void> {
+    const mdView = this.app.workspace.activeLeaf.view as MarkdownView;
+    if (!mdView) {
+      new Notice("No active Markdown view.");
+      return;
+    }
+    const editor = mdView.editor;
+
+    const bulletNotes = this.getValidatedBulletPointSelection(mdView, true);
+    if (!bulletNotes) {
+      return;
+    }
+
+    const dedupedFileNames = this.file.ensureUniqueFileNames(bulletNotes);
+
+    for (let i = 0; i < bulletNotes.length; i++) {
+      const noteLines = bulletNotes[i];
+      await this.createNoteWithFirstLineAsFileName(
+        dedupedFileNames[i],
+        noteLines,
+        mdView,
+        editor,
+        "replace-selection",
+        true,
+      );
+    }
+
+    new Notice(
+      `Successfully split ${bulletNotes.length} notes from bullet points (flat mode).`,
+    );
+  }
+
+  async splitSelectedBulletPointsFlatWithPrefix(): Promise<void> {
+    const mdView = this.app.workspace.activeLeaf.view as MarkdownView;
+    if (!mdView) {
+      new Notice("No active Markdown view.");
+      return;
+    }
+
+    const bulletNotes = this.getValidatedBulletPointSelection(mdView, true);
+    if (!bulletNotes) {
+      return;
+    }
+
+    const basePrefix = this.file.fileNamePrefix();
+
+    const dedupedFileNames = this.generatePrefixedFileNames(
+      bulletNotes,
+      basePrefix,
+    );
+    if (dedupedFileNames.length === 0) {
+      return;
+    }
+
+    const createdCount = await this.createNotesFromBulletsAndReplaceLinks(
+      mdView,
+      bulletNotes,
+      dedupedFileNames,
+      false,
+    );
+
+    if (createdCount > 0) {
+      new Notice(
+        `Successfully split and created ${createdCount} notes using prefix "${basePrefix}" (flat mode).`,
+      );
+    }
+  }
+
   private getValidatedBulletPointSelection(
     mdView: MarkdownView,
+    forceFlatSplit: boolean = false,
   ): string[][] | null {
     if (!mdView) {
       new Notice("No active Markdown view provided.");
@@ -263,9 +350,40 @@ export default class NoteRefactor extends Plugin {
       return null;
     }
 
+    // Determine if we should use flat splitting
+    // Use flat splitting if forced or if all bullets have the same indentation (indicating nested bullets)
+    let useFlatSplit = forceFlatSplit;
+    if (!forceFlatSplit) {
+      const bulletIndentations: number[] = [];
+      for (const line of selectedLines) {
+        if (BULLET_POINT_REGEX.test(line)) {
+          // Count leading spaces
+          let spaces = 0;
+          for (let i = 0; i < line.length; i++) {
+            if (line[i] === ' ') {
+              spaces++;
+            } else {
+              break;
+            }
+          }
+          bulletIndentations.push(spaces);
+        }
+      }
+      
+      // If all bullets have the same indentation and it's not zero, use flat split
+      if (bulletIndentations.length > 0) {
+        const firstIndent = bulletIndentations[0];
+        const allSameIndent = bulletIndentations.every(indent => indent === firstIndent);
+        if (allSameIndent && firstIndent > 0) {
+          useFlatSplit = true;
+        }
+      }
+    }
+
     const bulletNotes = this.NRDoc.splitSelectedBulletPoints(
       selectedLines,
       BULLET_POINT_REGEX,
+      useFlatSplit,
     );
 
     if (bulletNotes.length === 0) {
