@@ -1,4 +1,4 @@
-import {describe, expect, beforeAll} from '@jest/globals';
+import {describe, expect, beforeAll, jest} from '@jest/globals';
 import NRDoc from '../src/doc';
 import { NoteRefactorSettings } from '../src/settings';
 import { promises as fs } from 'fs';
@@ -354,6 +354,46 @@ describe("splitSelectedBulletPoints", () => {
         expect(result).toEqual(expectedOutput);
     });
 
+});
+
+describe("selectedContent and noteRemainder", () => {
+    const settings = new NoteRefactorSettings();
+    let doc: NRDoc;
+
+    beforeAll(() => {
+        doc = new NRDoc(settings, undefined, undefined);
+    });
+
+    it("preserves indentation for nested bullet selections", () => {
+        const mockEditor: any = {
+            getSelection: jest.fn().mockReturnValue('\n  * Test b\n  * Test C\n  * Test D\n'),
+        };
+
+        const result = doc.selectedContent(mockEditor);
+        expect(result).toEqual(['  * Test b', '  * Test C', '  * Test D']);
+    });
+
+    it("returns an empty array for whitespace-only selections", () => {
+        const mockEditor: any = {
+            getSelection: jest.fn().mockReturnValue('   \n  \n'),
+        };
+
+        const result = doc.selectedContent(mockEditor);
+        expect(result).toEqual([]);
+    });
+
+    it("preserves indentation when capturing the note remainder", () => {
+        const mockEditor: any = {
+            getCursor: jest.fn().mockReturnValue({ line: 2, ch: 0 }),
+            setCursor: jest.fn(),
+            offsetToPos: jest.fn().mockReturnValue({ line: 5, ch: 0 }),
+            getValue: jest.fn().mockReturnValue('dummy'),
+            getRange: jest.fn().mockReturnValue('\n  * Test b\n  * Test C\n'),
+        };
+
+        const result = doc.noteRemainder(mockEditor);
+        expect(result).toEqual(['  * Test b', '  * Test C']);
+    });
 });
 
 async function loadTestFile(): Promise<string> {

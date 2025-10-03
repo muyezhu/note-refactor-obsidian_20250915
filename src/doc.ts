@@ -65,25 +65,34 @@ export default class NRDoc {
     }
 
     selectedContent(doc:Editor): string[] {
-      const selectedText = doc.getSelection()
-      // Splitting by newline from the start to preserve original indentation.
-      // trim() might remove intentional leading/trailing empty lines if not careful,
-      // but for selectedContent, usually we want the lines that have actual content.
-      // If selection is empty, selectedText is '', selectedText.split('\n') is [''].
-      // If selection has content, .trim() is good to remove accidental whitespace around the block.
-      const trimmedSelection = selectedText.trim();
-      if (trimmedSelection === '') return [];
-      return trimmedSelection.split('\n');
+      const selectedText = doc.getSelection();
+      return this.extractSelectedLines(selectedText);
     }
-  
+
     noteRemainder(doc:Editor): string[] {
       doc.setCursor(doc.getCursor().line, 0);
       const currentLine = doc.getCursor();
       const endPosition = doc.offsetToPos(doc.getValue().length);
       const content = doc.getRange(currentLine, endPosition);
-      const trimmedContent = content.trim();
-      if (trimmedContent === '') return [];
-      return trimmedContent.split('\n');
+      return this.extractSelectedLines(content);
+    }
+
+    private extractSelectedLines(rawText: string): string[] {
+      if (!rawText) {
+        return [];
+      }
+
+      const lines = rawText.split('\n');
+
+      while (lines.length > 0 && lines[0].trim() === '') {
+        lines.shift();
+      }
+
+      while (lines.length > 0 && lines[lines.length - 1].trim() === '') {
+        lines.pop();
+      }
+
+      return lines;
     }
 
     contentSplitByHeading(doc:Editor, headingLevel: number): string[][] {
