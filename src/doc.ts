@@ -1,5 +1,5 @@
 import { Editor, FileManager, TFile, Vault } from 'obsidian';
-import { HEADING_REGEX } from './constants';
+import { HEADING_REGEX, BULLET_REGEX } from './constants';
 import MomentDateRegex from './moment-date-regex';
 import { NotePlaceholders } from './placeholder';
 import { NoteRefactorSettings } from './settings';
@@ -75,8 +75,7 @@ export default class NRDoc {
       const currentLine = doc.getCursor();
       const endPosition = doc.offsetToPos(doc.getValue().length);
       const content = doc.getRange(currentLine, endPosition);
-      const trimmedContent = content.trim();
-      return trimmedContent.split('\n');
+      return content.split('\n');
     }
 
     contentSplitByHeading(doc:Editor, headingLevel: number): string[][] {
@@ -106,6 +105,65 @@ export default class NRDoc {
         }
       });
       return matches;
+    }
+
+    contentSplitByBullet(doc:Editor): {notes: string[][], contentAfterList: string} {
+      const content = this.noteRemainder(doc);
+      const matches: string[][] = [];
+      let bulletMatch: string[] = [];
+      let listStarted = false;
+      let initialIndent = -1;
+      let contentAfterList = '';
+      let contentAfterListStartIndex = -1;
+
+
+      const firstBulletIndex = content.findIndex(line => BULLET_REGEX.test(line));
+      if (firstBulletIndex === -1) {
+        return {notes: [], contentAfterList: ''};
+      }
+
+      const listAndFollowingContent = content.slice(firstBulletIndex);
+
+      for (const [i, line] of listAndFollowingContent.entries()) {
+        const isBullet = BULLET_REGEX.test(line);
+        const lineIndentMatch = line.match(/^\s*/);
+        const lineIndent = lineIndentMatch ? lineIndentMatch[0].length : 0;
+
+        if (isBullet) {
+          if (!listStarted) {
+            listStarted = true;
+            initialIndent = lineIndent;
+          }
+
+          if (lineIndent === initialIndent) { // New top-level item
+            if (bulletMatch.length > 0) {
+              matches.push(bulletMatch);
+            }
+            bulletMatch = [line];
+          } else { // nested item
+            if (bulletMatch.length > 0) {
+              bulletMatch.push(line);
+            }
+          }
+        } else if (listStarted && (line.trim() === '' || lineIndent > initialIndent)) { // empty line within list or indented content
+          if (bulletMatch.length > 0) {
+            bulletMatch.push(line);
+          }
+        } else if (listStarted) { // End of list
+          contentAfterListStartIndex = firstBulletIndex + i;
+          break; // exit loop
+        }
+      }
+
+      if (bulletMatch.length > 0) {
+        matches.push(bulletMatch);
+      }
+
+      if(contentAfterListStartIndex > -1) {
+        contentAfterList = content.slice(contentAfterListStartIndex).join('\n');
+      }
+
+      return {notes: matches, contentAfterList: contentAfterList};
     }
   
     
