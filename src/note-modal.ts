@@ -15,6 +15,7 @@ export default class NoteRefactorModal extends FuzzySuggestModal<TFile>{
     suggestionEmpty: HTMLDivElement;
     obsFile: any;
     noSuggestion: boolean;
+    onCloseCallback?: () => void;
 
     constructor(app: App, modalNoteCreation: ModalNoteCreation) {
         super(app);
@@ -50,6 +51,11 @@ export default class NoteRefactorModal extends FuzzySuggestModal<TFile>{
         } else {
             this.modalNoteCreation.append(item);
         }
+    }
+
+    onClose(): void {
+        super.onClose();
+        this.onCloseCallback?.();
     }
 
     renderSuggestion(item: FuzzyMatch<TFile>, el: HTMLElement) {

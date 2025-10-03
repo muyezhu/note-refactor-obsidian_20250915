@@ -1,4 +1,4 @@
-import NRDoc, { ReplaceMode } from './doc';
+import NRDoc, { ReplaceMode, ReplacementOptions } from './doc';
 import NRFile from './file';
 import { App, Editor, getLinkpath, MarkdownView, TFile } from 'obsidian';
 import ObsidianFile from './obsidian-file';
@@ -15,7 +15,10 @@ export default class ModalNoteCreation {
     mode: ReplaceMode;
     fileNameInput: HTMLInputElement;
     
-    constructor(app: App, settings: NoteRefactorSettings, doc :NRDoc, file: NRFile, obsFile:ObsidianFile, content: string, editor: Editor, mode: ReplaceMode) {
+    replacementOptions?: ReplacementOptions;
+    onComplete?: () => void;
+
+    constructor(app: App, settings: NoteRefactorSettings, doc :NRDoc, file: NRFile, obsFile:ObsidianFile, content: string, editor: Editor, mode: ReplaceMode, replacementOptions?: ReplacementOptions) {
       this.app = app;
       this.settings = settings;
       this.content = content;
@@ -24,18 +27,21 @@ export default class ModalNoteCreation {
       this.file = file;
       this.editor = editor;
       this.mode = mode;
+      this.replacementOptions = replacementOptions;
     }
-    
+
       async create(fileName: string) : Promise<void> {
         fileName = this.file.sanitisedFileName(fileName);
         const { currentFile } = this.getCurrentFile();
         const filePath = await this.obsFile.createOrAppendFile(fileName, '');
         const templatedContent = await this.templatedContent(this.content, currentFile, filePath, fileName);
         await this.obsFile.createOrAppendFile(fileName, templatedContent)
-        await this.doc.replaceContent(fileName, filePath, this.editor, currentFile, templatedContent, this.content, this.mode);
+        const originalContent = this.replacementOptions?.originalContent ?? this.content;
+        await this.doc.replaceContent(fileName, filePath, this.editor, currentFile, templatedContent, originalContent, this.mode, this.replacementOptions);
         if(this.settings.openNewNote){
           this.app.workspace.openLinkText(fileName, getLinkpath(filePath), true);
         }
+        this.onComplete?.();
       }
 
       async append(file: TFile, existingContent?: string) {
@@ -43,10 +49,12 @@ export default class ModalNoteCreation {
         const templatedContent = await this.templatedContent(this.content, currentFile, file.path, file.basename);
         existingContent = existingContent ?? (await this.app.vault.read(file) + '\r\r');
         await this.app.vault.modify(file, existingContent + templatedContent);
-        await this.doc.replaceContent(file.basename, file.path, this.editor, currentFile, templatedContent, this.content, this.mode);
+        const originalContent = this.replacementOptions?.originalContent ?? this.content;
+        await this.doc.replaceContent(file.basename, file.path, this.editor, currentFile, templatedContent, originalContent, this.mode, this.replacementOptions);
         if(this.settings.openNewNote){
           this.app.workspace.openLinkText(file.basename, getLinkpath(file.path), true);
         }
+        this.onComplete?.();
       }
 
       getCurrentFile(): {currentView: MarkdownView, currentFile: TFile} {
