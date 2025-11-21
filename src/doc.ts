@@ -65,25 +65,27 @@ export default class NRDoc {
     }
 
     selectedContent(doc:Editor): string[] {
-      const selectedText = doc.getSelection()
-      // Splitting by newline from the start to preserve original indentation.
-      // trim() might remove intentional leading/trailing empty lines if not careful,
-      // but for selectedContent, usually we want the lines that have actual content.
-      // If selection is empty, selectedText is '', selectedText.split('\n') is [''].
-      // If selection has content, .trim() is good to remove accidental whitespace around the block.
-      const trimmedSelection = selectedText.trim();
-      if (trimmedSelection === '') return [];
-      return trimmedSelection.split('\n');
+      const selectedText = doc.getSelection();
+      return this.extractSelectedLines(selectedText);
     }
-  
+
     noteRemainder(doc:Editor): string[] {
       doc.setCursor(doc.getCursor().line, 0);
       const currentLine = doc.getCursor();
       const endPosition = doc.offsetToPos(doc.getValue().length);
       const content = doc.getRange(currentLine, endPosition);
-      const trimmedContent = content.trim();
-      if (trimmedContent === '') return [];
-      return trimmedContent.split('\n');
+      return this.extractSelectedLines(content);
+    }
+
+    private extractSelectedLines(rawText: string): string[] {
+      if (!rawText) {
+        return [];
+      }
+
+      // remove whitespace-only lines but otherwise keep whitespace
+      const lines: string[] = rawText.split('\n').filter(line => line.trim() !== '');
+
+      return lines;
     }
 
     contentSplitByHeading(doc:Editor, headingLevel: number): string[][] {
@@ -113,15 +115,8 @@ export default class NRDoc {
     }
 
     private getIndentation(line: string): number {
-      let count = 0;
-      for (let i = 0; i < line.length; i++) {
-        if (line[i] === ' ') {
-          count++;
-        } else {
-          break;
-        }
-      }
-      return count;
+      const match = line.match(/^\s+/);
+      return match ? match[0].length : 0;
     }
   
     splitSelectedBulletPoints(selectedLines: string[], bulletPointRegex: RegExp): string[][] {
